@@ -1,0 +1,48 @@
+{
+  "name": "api-orders",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.15.1"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/main.js",
+    "start:dev": "nest start --watch",
+    "migration:run": "npm run build && node dist/database/run-migrations.js",
+    "test": "vitest run src",
+    "test:e2e": "vitest run test"
+  },
+  "dependencies": {
+    "@automapper/classes": "^10.0.0",
+    "@automapper/core": "^10.0.0",
+    "@automapper/nestjs": "^10.0.0",
+    "@nestjs/common": "^12.8.0",
+    "@nestjs/core": "^12.8.0",
+    "@nestjs/jwt": "^12.0.6",
+    "@nestjs/platform-express": "^12.8.0",
+    "@nestjs/swagger": "^12.2.0",
+    "@nestjs/typeorm": "^12.0.4",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "typeorm": "^1.1.4"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^12.1.0",
+    "@nestjs/schematics": "^12.1.0",
+    "@nestjs/testing": "^12.8.0",
+    "@swc/core": "^1.16.32",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "typescript": "^6.0.3",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "^4.1.12"
+  }
+}
