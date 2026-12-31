@@ -1,12 +1,22 @@
 import { randomUUID } from 'node:crypto';
-import { InvalidOrderError } from './errors.js';
+import { InvalidOrderError, InvalidTransitionError } from './errors.js';
 
 /** Limite de ids que o api-products aceita por consulta. */
 export const MAX_ITEMS = 100;
 /** Com MAX_ITEMS e o maior preço do catálogo, o total ainda é um inteiro seguro. */
 export const MAX_QUANTITY = 10_000;
 
-export type OrderStatus = 'PENDING';
+export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'REJECTED' | 'CANCELLED';
+
+/** Estados que precisam ser notificados aos outros serviços. */
+export type NotifiableStatus = 'PENDING';
+
+const TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
+  PENDING: ['CONFIRMED', 'REJECTED', 'CANCELLED'],
+  CONFIRMED: [],
+  REJECTED: [],
+  CANCELLED: [],
+};
 
 export interface OrderItemState {
   productId: string;
@@ -21,8 +31,12 @@ export interface OrderState {
   customerId: string;
   status: OrderStatus;
   totalCents: number;
+  /** false: falta publicar a mensagem do estado. true: publicada, ou estado sem mensagem. */
   notified: boolean;
+  /** ID da requisição que criou o pedido. */
+  correlationId: string;
   createdAt: Date;
+  statusChangedAt: Date;
   items: OrderItemState[];
 }
 
@@ -42,12 +56,14 @@ export class Order {
     readonly status: OrderStatus,
     readonly totalCents: number,
     readonly notified: boolean,
+    readonly correlationId: string,
     readonly createdAt: Date,
+    readonly statusChangedAt: Date,
     readonly items: OrderItem[],
   ) {}
 
   /** Cria um pedido novo, aplicando as regras de negócio. */
-  static create(customerId: string, items: OrderItemState[]): Order {
+  static create(customerId: string, correlationId: string, items: OrderItemState[]): Order {
     if (items.length < 1 || items.length > MAX_ITEMS) {
       throw new InvalidOrderError(`O pedido deve ter de 1 a ${MAX_ITEMS} itens`);
     }
@@ -64,7 +80,18 @@ export class Order {
     }
 
     const totalCents = items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
-    return new Order(randomUUID(), customerId, 'PENDING', totalCents, false, new Date(), toItems(items));
+    const now = new Date();
+    return Order.restore({
+      id: randomUUID(),
+      customerId,
+      status: 'PENDING',
+      totalCents,
+      notified: !hasMessage('PENDING'),
+      correlationId,
+      createdAt: now,
+      statusChangedAt: now,
+      items,
+    });
   }
 
   /** Reconstrói um pedido já persistido. */
@@ -75,10 +102,24 @@ export class Order {
       state.status,
       state.totalCents,
       state.notified,
+      state.correlationId,
       state.createdAt,
+      state.statusChangedAt,
       toItems(state.items),
     );
   }
+
+  /** Devolve o pedido no novo estado, com a notificação pendente se o estado tiver mensagem. */
+  changeStatus(status: OrderStatus): Order {
+    if (!TRANSITIONS[this.status].includes(status)) {
+      throw new InvalidTransitionError(this.id, this.status, status);
+    }
+    return Order.restore({ ...this, status, notified: !hasMessage(status), statusChangedAt: new Date() });
+  }
+}
+
+export function hasMessage(status: OrderStatus): status is NotifiableStatus {
+  return status === 'PENDING';
 }
 
 function toItems(items: OrderItemState[]): OrderItem[] {

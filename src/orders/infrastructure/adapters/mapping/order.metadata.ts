@@ -15,7 +15,9 @@ const orderFields = {
   status: String,
   totalCents: Number,
   notified: Boolean,
+  correlationId: String,
   createdAt: Date,
+  statusChangedAt: Date,
 } as const;
 
 for (const [field, type] of Object.entries(itemFields)) {

@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { CORRELATION_HEADER } from '../../../../../correlation/correlation-id.js';
 import { ProductCatalog, type CatalogProduct } from '../../../../application/ports/out/product-catalog.js';
 import { ProductCatalogUnavailableError } from '../../../../domain/errors.js';
 
@@ -13,11 +14,11 @@ export class HttpProductCatalog extends ProductCatalog {
     super();
   }
 
-  async findByIds(ids: string[]): Promise<CatalogProduct[]> {
+  async findByIds(ids: string[], correlationId: string): Promise<CatalogProduct[]> {
     try {
       const response = await fetch(new URL('/internal/products/lookup', this.baseUrl), {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', [CORRELATION_HEADER]: correlationId },
         body: JSON.stringify({ ids }),
         // Vale também para a leitura do corpo.
         signal: AbortSignal.timeout(this.timeoutMs),
@@ -28,7 +29,7 @@ export class HttpProductCatalog extends ProductCatalog {
       if (!Array.isArray(body) || !body.every(isProduct)) throw new Error('resposta fora do contrato');
       return body;
     } catch (cause) {
-      this.logger.error(`Falha ao consultar o api-products: ${describe(cause)}`);
+      this.logger.error(`Falha ao consultar o api-products: ${describe(cause)} correlationId=${correlationId}`);
       throw new ProductCatalogUnavailableError({ cause });
     }
   }

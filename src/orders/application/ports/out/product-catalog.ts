@@ -10,5 +10,5 @@ export abstract class ProductCatalog {
    * IDs inexistentes são omitidos do resultado.
    * @throws ProductCatalogUnavailableError se o catálogo não responder corretamente.
    */
-  abstract findByIds(ids: string[]): Promise<CatalogProduct[]>;
+  abstract findByIds(ids: string[], correlationId: string): Promise<CatalogProduct[]>;
 }

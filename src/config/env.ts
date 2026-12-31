@@ -16,9 +16,25 @@ export function jwtSecret(): string {
 }
 
 export function productsApi(): { url: string; timeoutMs: number } {
-  const timeoutMs = Number(process.env.PRODUCTS_TIMEOUT_MS ?? 3000);
-  if (!Number.isInteger(timeoutMs) || timeoutMs < 1) {
-    throw new Error('PRODUCTS_TIMEOUT_MS precisa ser um inteiro maior que zero');
-  }
-  return { url: required('PRODUCTS_URL'), timeoutMs };
+  return { url: required('PRODUCTS_URL'), timeoutMs: positiveInt('PRODUCTS_TIMEOUT_MS', 3000) };
+}
+
+export function kafkaOptions() {
+  return {
+    brokers: (process.env.KAFKA_BROKERS ?? 'localhost:9092').split(','),
+    /** Separa ambientes no mesmo broker. Vazio em uso normal; os testes definem o seu. */
+    topicPrefix: process.env.KAFKA_TOPIC_PREFIX ?? '',
+    /** Espera antes da segunda tentativa de consumo; dobra a cada falha. */
+    retryMs: positiveInt('CONSUMER_RETRY_MS', 1000),
+  };
+}
+
+export function outboxPollMs(): number {
+  return positiveInt('OUTBOX_POLL_MS', 1000);
+}
+
+function positiveInt(name: string, fallback: number): number {
+  const value = Number(process.env[name] ?? fallback);
+  if (!Number.isInteger(value) || value < 1) throw new Error(`${name} precisa ser um inteiro maior que zero`);
+  return value;
 }

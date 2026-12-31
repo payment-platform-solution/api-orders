@@ -8,7 +8,7 @@ const shirt = { id: 'b', name: 'Camiseta', priceCents: 4999 };
 
 function setup() {
   const stored = new Map<string, StoredOrder>();
-  const orders: OrderRepository = {
+  const orders: Pick<OrderRepository, 'add' | 'findByIdempotencyKey'> = {
     add: async (order, { key, requestHash }) => {
       const id = `${order.customerId}/${key}`;
       if (stored.has(id)) return false;
@@ -18,9 +18,9 @@ function setup() {
     findByIdempotencyKey: async (customerId, key) => stored.get(`${customerId}/${key}`) ?? null,
   };
   const findByIds = vi.fn(async (ids: string[]) => [mug, shirt].filter(({ id }) => ids.includes(id)));
-  const service = new OrderPlacementService(orders, { findByIds });
+  const service = new OrderPlacementService(orders as OrderRepository, { findByIds });
   const place = (items: { productId: string; quantity: number }[], customerId = 'c1') =>
-    service.place({ customerId, idempotencyKey: 'k1', items });
+    service.place({ customerId, idempotencyKey: 'k1', correlationId: 'r1', items });
   return { place, stored, findByIds };
 }
 
@@ -33,7 +33,7 @@ describe('OrderPlacementService', () => {
   it('calcula o total e copia nome e preço de cada item', async () => {
     const order = await setup().place(items);
 
-    expect(order).toMatchObject({ customerId: 'c1', status: 'PENDING', notified: false });
+    expect(order).toMatchObject({ customerId: 'c1', correlationId: 'r1', status: 'PENDING', notified: false });
     expect(order.totalCents).toBe(2 * 2590 + 3 * 4999);
     expect(order.items).toMatchObject([
       { productId: 'a', name: 'Caneca', unitPriceCents: 2590, quantity: 2 },

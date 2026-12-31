@@ -76,7 +76,17 @@ describe('Criação de pedidos (e2e)', () => {
     const { AppModule } = await import('../src/app.module.js');
     await migrate();
 
-    const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    // Sem Kafka: a mensageria é testada em messaging.e2e.spec.ts.
+    const { OutboxWorker } = await import('../src/orders/infrastructure/adapters/in/worker/outbox.worker.js');
+    const { OrderCommandsConsumer } = await import(
+      '../src/orders/infrastructure/adapters/in/kafka/order-commands.consumer.js'
+    );
+    const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(OutboxWorker)
+      .useValue({})
+      .overrideProvider(OrderCommandsConsumer)
+      .useValue({})
+      .compile();
     app = module.createNestApplication();
     setupSwagger(app);
     await app.init();
@@ -100,7 +110,9 @@ describe('Criação de pedidos (e2e)', () => {
     const { body: docs } = await http().get('/docs-json').expect(200);
     const { post } = docs.paths['/orders'];
     expect(post.security).toEqual([{ bearer: [] }]);
-    expect(post.parameters).toMatchObject([{ name: 'Idempotency-Key', in: 'header', required: true }]);
+    expect(post.parameters).toContainEqual(
+      expect.objectContaining({ name: 'Idempotency-Key', in: 'header', required: true }),
+    );
   });
 
   it('exige um token válido, com sub', async () => {
@@ -149,6 +161,24 @@ describe('Criação de pedidos (e2e)', () => {
     expect(await db.query('SELECT * FROM order_status_history')).toMatchObject([
       { order_id: order.id, status: 'PENDING' },
     ]);
+  });
+
+  it('propaga o X-Correlation-Id ao api-products, ao banco e à resposta; se for inválido, gera outro', async () => {
+    const correlationId = randomUUID();
+    let forwarded: unknown;
+    respond = (req, res) => {
+      forwarded = req.headers['x-correlation-id'];
+      return lookup(req, res);
+    };
+
+    const sent = await create().set('X-Correlation-Id', correlationId).expect(201);
+    expect(forwarded).toBe(correlationId);
+    expect(sent.headers['x-correlation-id']).toBe(correlationId);
+    const [row] = await db.query('SELECT correlation_id FROM orders');
+    expect(row.correlation_id).toBe(correlationId);
+
+    const invalid = await create().set('X-Correlation-Id', 'abc').expect(201);
+    expect(invalid.headers['x-correlation-id']).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('recusa preço manipulado', async () => {

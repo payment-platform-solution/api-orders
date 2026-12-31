@@ -3,6 +3,8 @@ import type { Order } from '../../../domain/order.js';
 export interface PlaceOrder {
   customerId: string;
   idempotencyKey: string;
+  /** ID da requisição; acompanha o pedido no banco, nas mensagens e nos logs. */
+  correlationId: string;
   items: { productId: string; quantity: number }[];
 }
 

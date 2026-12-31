@@ -15,7 +15,7 @@ export class OrderPlacementService extends OrderPlacement {
     super();
   }
 
-  async place({ customerId, idempotencyKey: key, items }: PlaceOrder): Promise<Order> {
+  async place({ customerId, idempotencyKey: key, correlationId, items }: PlaceOrder): Promise<Order> {
     // A ordem dos itens não muda o pedido, então também não muda o hash.
     const lines = items.toSorted((a, b) => (a.productId < b.productId ? -1 : 1));
     const requestHash = hashOf(lines);
@@ -24,7 +24,7 @@ export class OrderPlacementService extends OrderPlacement {
     const previous = await this.orders.findByIdempotencyKey(customerId, key);
     if (previous) return originalOrder(previous, requestHash);
 
-    const order = Order.create(customerId, await this.withCatalogData(lines));
+    const order = Order.create(customerId, correlationId, await this.withCatalogData(lines, correlationId));
     if (await this.orders.add(order, { key, requestHash })) return order;
 
     // Outra requisição com a mesma chave gravou primeiro.
@@ -33,8 +33,11 @@ export class OrderPlacementService extends OrderPlacement {
     return originalOrder(winner, requestHash);
   }
 
-  private async withCatalogData(lines: Lines) {
-    const found = await this.products.findByIds(lines.map((line) => line.productId));
+  private async withCatalogData(lines: Lines, correlationId: string) {
+    const found = await this.products.findByIds(
+      lines.map((line) => line.productId),
+      correlationId,
+    );
     const products = new Map(found.map((product) => [product.id, product]));
 
     const unknown = lines.filter((line) => !products.has(line.productId));

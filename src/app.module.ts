@@ -1,10 +1,11 @@
 import { classes } from '@automapper/classes';
 import { AutomapperModule } from '@automapper/nestjs';
-import { Module, ValidationPipe } from '@nestjs/common';
+import { Module, ValidationPipe, type MiddlewareConsumer, type NestModule } from '@nestjs/common';
 import { APP_PIPE } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { jwtSecret } from './config/env.js';
+import { CorrelationIdMiddleware } from './correlation/correlation-id.js';
 import { databaseOptions } from './database/database.options.js';
 import { OrdersModule } from './orders/orders.module.js';
 
@@ -25,4 +26,8 @@ import { OrdersModule } from './orders/orders.module.js';
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(CorrelationIdMiddleware).forRoutes('{*splat}');
+  }
+}

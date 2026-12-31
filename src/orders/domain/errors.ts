@@ -12,6 +12,18 @@ export class IdempotencyKeyReusedError extends Error {
   }
 }
 
+export class OrderNotFoundError extends Error {
+  constructor(id: string) {
+    super(`Pedido ${id} não encontrado`);
+  }
+}
+
+export class InvalidTransitionError extends Error {
+  constructor(id: string, from: string, to: string) {
+    super(`O pedido ${id} não pode passar de ${from} para ${to}`);
+  }
+}
+
 export class ProductCatalogUnavailableError extends Error {
   constructor(options?: ErrorOptions) {
     super('O catálogo de produtos está indisponível. Tente novamente', options);
